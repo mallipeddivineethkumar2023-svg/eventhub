@@ -1,7 +1,7 @@
-# EventHub — Booking Management Test Scenarios
+# EventHub — Test Scenarios
 
-Generated: 2026-03-06
-Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility)
+Generated: 2026-12-29
+Scope: Booking Management and Login Page
 
 ---
 
@@ -704,3 +704,475 @@ Scope: Booking Management (Flow 4 — View, Cancel, Clear, Refund Eligibility)
 **Expected Results**: `Pagination` component renders with correct `currentPage` and `totalPages`; clicking next page updates URL `?page=N` and loads next page of bookings
 **Business Rule**: Pagination in `BookingsContent` driven by `pagination` from API response
 **Suggested Layer**: E2E / Component
+
+---
+
+### TC-008: Create booking successfully from event detail
+**Category**: Happy Path
+**Priority**: P0
+**Preconditions**: User is authenticated and an event has available seats
+**Steps**:
+1. Open `/events/:id`
+2. Set tickets to a valid quantity
+3. Enter a name of at least 2 characters, a valid email, and a valid 10-digit phone
+4. Click "Confirm Booking"
+**Expected Results**: HTTP 201 is returned; confirmation card shows "Booking Confirmed!", booking reference, customer, ticket quantity, and total price
+**Business Rule**: Flow 3 — Book an Event; confirmed booking reserves tickets immediately
+**Suggested Layer**: E2E
+
+---
+
+### TC-110: Per-user seat availability prevents re-booking beyond personal capacity
+**Category**: Business Rule
+**Priority**: P0
+**Preconditions**: User has already booked 4 seats on a dynamic event with 5 total seats
+**Steps**:
+1. Open the event
+2. Attempt to book quantity 2
+**Expected Results**: The UI caps quantity at 1 and API rejects quantity 2 with only 1 seat available
+**Business Rule**: Dynamic availability is totalSeats minus the sum of the user's booking quantities
+**Suggested Layer**: API / E2E
+
+---
+
+### TC-207: Unauthenticated create booking and cancellation return 401
+**Category**: Security
+**Priority**: P0
+**Preconditions**: No valid JWT is supplied
+**Steps**:
+1. Send `POST /api/bookings` without Authorization
+2. Send `DELETE /api/bookings/:id` without Authorization
+**Expected Results**: Both endpoints return HTTP 401; no booking is created or deleted
+**Business Rule**: All booking routes require authentication
+**Suggested Layer**: API
+
+---
+
+### TC-309: Invalid customer name, email, and phone return field-specific 400 errors
+**Category**: Negative
+**Priority**: P0
+**Preconditions**: User is authenticated and eventId is valid
+**Steps**:
+1. Submit an empty or one-character name
+2. Submit an invalid email
+3. Submit fewer than 10 digits or unsupported phone characters
+**Expected Results**: HTTP 400 validation response lists the affected fields and specific messages; no booking is created
+**Business Rule**: Name >= 2 characters; email must be valid; phone >= 10 digits and supports only digits, +, -, spaces, and parentheses
+**Suggested Layer**: API
+
+---
+
+### TC-310: Invalid eventId and quantity types return 400
+**Category**: Negative
+**Priority**: P1
+**Preconditions**: User is authenticated
+**Steps**:
+1. POST with eventId 0, a negative value, or a non-integer
+2. POST with a string, decimal, or missing quantity
+**Expected Results**: HTTP 400 validation details identify eventId and quantity; no booking is created
+**Business Rule**: eventId is a positive integer; quantity is an integer from 1 through 10
+**Suggested Layer**: API
+
+---
+
+### TC-409: Sold-out event cannot be submitted
+**Category**: Edge Case
+**Priority**: P0
+**Preconditions**: Event has 0 personal available seats
+**Steps**:
+1. Open `/events/:id`
+2. Inspect available-seat status and confirm button
+**Expected Results**: UI shows "SOLD OUT"; confirm button is disabled and labeled "Sold Out"; direct API submission returns 400 Insufficient Seats
+**Business Rule**: personalAvailable must be at least the requested quantity
+**Suggested Layer**: E2E / API
+
+---
+
+### TC-410: Quantity UI never exceeds available seats or the 10-ticket limit
+**Category**: Edge Case
+**Priority**: P1
+**Preconditions**: Event has 6 seats, and another event has more than 10 seats
+**Steps**:
+1. Inspect controls on the 6-seat event
+2. Inspect controls on the event with more than 10 seats
+**Expected Results**: Plus is disabled at 6 on the first event and at 10 on the second; minus is disabled at 1
+**Business Rule**: maxQty = min(10, event.availableSeats)
+**Suggested Layer**: Component
+
+---
+
+### TC-511: Confirmation card offers both post-booking navigation actions
+**Category**: UI State
+**Priority**: P1
+**Preconditions**: A booking has been successfully confirmed
+**Steps**:
+1. Observe the confirmation card
+2. Verify both navigation buttons
+**Expected Results**: "View My Bookings" links to `/bookings`; "Browse More Events" links to `/events`
+**Business Rule**: Post-booking navigation supports both management and discovery
+**Suggested Layer**: Component
+
+---
+
+# Login Page Test Scenarios
+
+## Happy Path
+
+### TC-600: Successful login with valid registered credentials
+**Category**: Happy Path
+**Priority**: P0
+**Preconditions**: A registered account exists and the user is on `/login`
+**Steps**:
+1. Enter the registered email address
+2. Enter the correct password
+3. Click "Sign In"
+**Expected Results**: Login succeeds, a JWT is returned, `eventhub_token` is stored in localStorage, and the user is redirected to `/`
+**Business Rule**: Valid credentials authenticate the user and create a 7-day JWT session
+**Suggested Layer**: E2E
+
+---
+
+### TC-601: Login button shows loading state during authentication
+**Category**: Happy Path
+**Priority**: P1
+**Preconditions**: Valid credentials are entered and the login API response is delayed
+**Steps**:
+1. Submit the login form
+2. Observe the button while the request is in progress
+**Expected Results**: The button becomes disabled and its text changes from "Sign In" to "Signing in…"; it restores after the request finishes
+**Business Rule**: The login form prevents duplicate submissions while authentication is pending
+**Suggested Layer**: Component
+
+---
+
+### TC-602: Existing valid JWT is restored on page load
+**Category**: Happy Path
+**Priority**: P1
+**Preconditions**: `eventhub_token` contains a valid JWT
+**Steps**:
+1. Reload the application or open `/login`
+**Expected Results**: Auth provider calls `/api/auth/me`, restores the current user, and login is not blocked by an unnecessary credential prompt
+**Business Rule**: JWT authentication persists the session across reloads
+**Suggested Layer**: E2E
+
+---
+
+### TC-603: Register link opens account creation
+**Category**: Happy Path
+**Priority**: P1
+**Preconditions**: User is on `/login`
+**Steps**:
+1. Click "Register"
+**Expected Results**: The browser navigates to `/register`
+**Business Rule**: Login page provides a route for users without accounts
+**Suggested Layer**: E2E
+
+---
+
+### TC-604: API documentation link opens Swagger
+**Category**: Happy Path
+**Priority**: P2
+**Preconditions**: The application API base URL is available
+**Steps**:
+1. Click "API Documentation (Swagger)"
+**Expected Results**: Swagger documentation opens at `${BASE_URL}/docs` in a new tab
+**Business Rule**: Login page exposes the application's API documentation
+**Suggested Layer**: E2E
+
+---
+
+## Business Rules
+
+### TC-650: Login accepts the required email format
+**Category**: Business Rule
+**Priority**: P0
+**Preconditions**: A valid account exists
+**Steps**:
+1. Enter a properly formatted email
+2. Enter a 6-character-or-longer password
+3. Submit
+**Expected Results**: Client validation passes and the API can authenticate the account
+**Business Rule**: Login requires a syntactically valid email and password of at least 6 characters
+**Suggested Layer**: API
+
+---
+
+### TC-651: JWT contains authenticated user identity
+**Category**: Business Rule
+**Priority**: P0
+**Preconditions**: Valid login credentials are available
+**Steps**:
+1. Submit the login form
+2. Decode or inspect the returned JWT
+**Expected Results**: Token includes `userId` and `email` claims and expires after 7 days
+**Business Rule**: Login issues a signed JWT with user identity and 7-day expiry
+**Suggested Layer**: API
+
+---
+
+### TC-652: Password remains hidden
+**Category**: Business Rule
+**Priority**: P1
+**Preconditions**: Login page is open
+**Steps**:
+1. Enter text in the password field
+**Expected Results**: Password is rendered as masked characters and is not revealed on the page
+**Business Rule**: Credentials must not be visibly exposed in the password field
+**Suggested Layer**: Component
+
+---
+
+## Security
+
+### TC-680: Login rejects an unknown email
+**Category**: Security
+**Priority**: P0
+**Preconditions**: The email is not registered
+**Steps**:
+1. Enter the unknown email
+2. Enter a valid password
+3. Submit
+**Expected Results**: API returns HTTP 400; UI does not create a session or store a token
+**Business Rule**: Invalid email/password authentication returns a generic validation failure
+**Suggested Layer**: API
+
+---
+
+### TC-681: Login rejects an incorrect password
+**Category**: Security
+**Priority**: P0
+**Preconditions**: A registered email is used with a wrong password
+**Steps**:
+1. Enter the registered email
+2. Enter an incorrect password
+3. Submit
+**Expected Results**: API returns HTTP 400; no JWT or authenticated user state is created
+**Business Rule**: bcrypt password mismatch must fail login without exposing account details
+**Suggested Layer**: API
+
+---
+
+### TC-682: Invalid JWT is removed
+**Category**: Security
+**Priority**: P0
+**Preconditions**: `eventhub_token` contains an expired or malformed JWT
+**Steps**:
+1. Load the application
+**Expected Results**: `/api/auth/me` fails, the token is removed from localStorage, and authenticated state is cleared
+**Business Rule**: Invalid or expired tokens must not leave the app in an authenticated state
+**Suggested Layer**: E2E
+
+---
+
+### TC-683: Demo credentials show only the sample-account warning
+**Category**: Security
+**Priority**: P1
+**Preconditions**: Login fails using either `rahulshetty1@gmail.com` or `rahulshetty1@yahoo.com`
+**Steps**:
+1. Enter a demo email
+2. Enter an incorrect or valid unregistered password
+3. Submit
+**Expected Results**: The sample-credentials warning is shown with a link to `/register`; a normal login toast is not shown for that demo-email failure
+**Business Rule**: Demo credentials receive a registration nudge instead of a generic backend message
+**Suggested Layer**: E2E
+
+---
+
+### TC-684: Login API does not expose password hashes or account data
+**Category**: Security
+**Priority**: P1
+**Preconditions**: Valid login credentials are available
+**Steps**:
+1. Submit login through the API
+2. Inspect the response
+**Expected Results**: Response contains the token and public user identity only; password hash and unrelated account data are absent
+**Business Rule**: Authentication responses must not expose credential material
+**Suggested Layer**: API
+
+---
+
+## Negative / Error
+
+### TC-700: Empty email and password fields
+**Category**: Negative
+**Priority**: P0
+**Preconditions**: Login page is open and fields are empty
+**Steps**:
+1. Click "Sign In"
+**Expected Results**: "Enter a valid email" and "Password must be at least 6 characters" are shown; no API request is submitted
+**Business Rule**: Required credential fields are validated on the client
+**Suggested Layer**: Component
+
+---
+
+### TC-701: Invalid email format
+**Category**: Negative
+**Priority**: P0
+**Preconditions**: Login page is open
+**Steps**:
+1. Enter `not-an-email`
+2. Enter a password of at least 6 characters
+3. Submit
+**Expected Results**: "Enter a valid email" is shown and login API is not called
+**Business Rule**: Email must match the valid-email client pattern
+**Suggested Layer**: Component
+
+---
+
+### TC-702: Password shorter than 6 characters
+**Category**: Negative
+**Priority**: P0
+**Preconditions**: Login page is open
+**Steps**:
+1. Enter a valid email
+2. Enter a 5-character password
+3. Submit
+**Expected Results**: "Password must be at least 6 characters" is shown and login API is not called
+**Business Rule**: Password minimum length is 6 characters
+**Suggested Layer**: Component
+
+---
+
+### TC-703: Whitespace and malformed API credential values
+**Category**: Negative
+**Priority**: P1
+**Preconditions**: Direct API access is available
+**Steps**:
+1. POST `/api/auth/login` with blank email
+2. POST with malformed email
+3. POST with blank or 5-character password
+**Expected Results**: HTTP 400 validation response includes field-specific email and password errors
+**Business Rule**: Server-side login validation independently enforces email format and password length
+**Suggested Layer**: API
+
+---
+
+### TC-704: Login request server failure
+**Category**: Negative
+**Priority**: P1
+**Preconditions**: Login API is unavailable or returns 500
+**Steps**:
+1. Enter valid-format credentials
+2. Submit the form
+**Expected Results**: Loading state ends and an error toast is shown for non-demo credentials; no token or redirect occurs
+**Business Rule**: Failed authentication must leave the user logged out
+**Suggested Layer**: E2E
+
+---
+
+### TC-705: Network failure during login
+**Category**: Negative
+**Priority**: P2
+**Preconditions**: Network connection is unavailable
+**Steps**:
+1. Enter valid-format credentials
+2. Submit
+**Expected Results**: Submission ends with an error state or toast and remains on `/login`
+**Business Rule**: Network exceptions must not falsely indicate successful authentication
+**Suggested Layer**: E2E
+
+---
+
+## Edge Cases
+
+### TC-800: Password exactly 6 characters
+**Category**: Edge Case
+**Priority**: P1
+**Preconditions**: Account password is exactly 6 characters
+**Steps**:
+1. Enter the registered email
+2. Enter the 6-character password
+3. Submit
+**Expected Results**: Login succeeds
+**Business Rule**: Password length validation accepts the minimum of 6 characters
+**Suggested Layer**: API
+
+---
+
+### TC-801: Email case and surrounding whitespace
+**Category**: Edge Case
+**Priority**: P2
+**Preconditions**: A registered account uses a lowercase email
+**Steps**:
+1. Submit the account email with uppercase characters
+2. Submit an email containing surrounding whitespace
+**Expected Results**: Behavior matches the account lookup implementation consistently; any normalization or rejection is not a partial-login success
+**Business Rule**: Credential handling must be deterministic and must not accidentally create a session for a mismatched account
+**Suggested Layer**: API
+
+---
+
+### TC-802: Stored token does not belong to an existing user
+**Category**: Edge Case
+**Priority**: P1
+**Preconditions**: `eventhub_token` contains a syntactically valid JWT for a deleted user
+**Steps**:
+1. Load `/login`
+**Expected Results**: `/api/auth/me` or subsequent protected calls fail and the stale token is cleared
+**Business Rule**: Stored authentication must remain tied to a valid user
+**Suggested Layer**: E2E
+
+---
+
+## UI State
+
+### TC-850: Login page renders all primary controls
+**Category**: UI State
+**Priority**: P1
+**Preconditions**: User opens `/login`
+**Steps**:
+1. Inspect the form and supporting content
+**Expected Results**: Email and password fields, password masking, "Sign In", Swagger link, Register link, and title are visible and accessible
+**Business Rule**: Login page provides its complete authentication and navigation UI
+**Suggested Layer**: Component
+
+---
+
+### TC-851: Desktop and mobile responsive layout
+**Category**: UI State
+**Priority**: P2
+**Preconditions**: Login page is rendered in desktop and mobile viewports
+**Steps**:
+1. View at desktop width
+2. View at mobile width
+**Expected Results**: Desktop shows marketing panel and login form; mobile hides the desktop panel and shows the mobile brand bar without horizontal overflow
+**Business Rule**: Login UI adapts to desktop and mobile layouts
+**Suggested Layer**: E2E
+
+---
+
+### TC-852: Field errors clear after valid correction
+**Category**: UI State
+**Priority**: P2
+**Preconditions**: Login form currently displays validation errors
+**Steps**:
+1. Correct the email and password
+2. Submit again
+**Expected Results**: Prior field errors are cleared and login proceeds
+**Business Rule**: Validation state reflects the latest submitted credentials
+**Suggested Layer**: Component
+
+---
+
+### TC-853: Demo warning includes register call-to-action
+**Category**: UI State
+**Priority**: P1
+**Preconditions**: Login fails for a demo account email
+**Steps**:
+1. Inspect the displayed warning
+**Expected Results**: Warning is amber, clearly identifies sample test credentials, and provides a working "Sign up now" link to `/register`
+**Business Rule**: Demo users are guided to create isolated credentials
+**Suggested Layer**: Component
+
+---
+
+### TC-854: Config controls optional marketing links
+**Category**: UI State
+**Priority**: P2
+**Preconditions**: `/api/config` is reachable
+**Steps**:
+1. Load login with `showExploreLinks=true`
+2. Load login with `showExploreLinks=false`
+**Expected Results**: The two external academy/hiring links appear only when the backend flag is true
+**Business Rule**: Optional explore links are controlled by backend configuration
+**Suggested Layer**: Component

@@ -23,9 +23,11 @@ on:
   # Allow manual runs from the GitHub Actions UI
   workflow_dispatch:
 
+# Runs share one test account, so they must not overlap. A running suite is left
+# to finish rather than being cancelled by a newer push.
 concurrency:
   group: playwright-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   NODE_VERSION: '21.7.1'
@@ -66,18 +68,22 @@ jobs:
       # ── Run all Playwright tests ─────────────────────────────────────────────
       # Tests run against the live site defined in playwright.config.ts.
       # --reporter=html,line gives a browsable HTML report + inline line output.
-      # `|| true` ensures the artifact upload step always runs even if tests fail.
+      # A failing test fails the job; the upload step below still runs.
       - name: Run Playwright tests
         run: npx playwright test --reporter=html,line
-        continue-on-error: true
+        # Dedicated CI account; falls back to the shared one if the secrets are unset
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
 
       # ── Upload HTML report as artifact ───────────────────────────────────────
       # The report is generated in playwright-report/ by the html reporter.
       # Retained for 30 days so the team can review results after a run.
       - name: Upload Playwright HTML report
         uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ github.run_id }}
           path: playwright-report/
+          if-no-files-found: error
           retention-days: 30

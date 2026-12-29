@@ -1,0 +1,11 @@
+services:
+  tests:
+    build: .
+    # Passed through from the host shell or .env; unset = shared default account
+    environment:
+      - E2E_EMAIL
+      - E2E_PASSWORD
+    # Mount report dirs so artifacts are accessible on the host after the run
+    volumes:
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results

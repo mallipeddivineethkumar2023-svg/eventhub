@@ -15,7 +15,7 @@ This document defines the testing standards, patterns, and best practices for wr
 
 ### Config Reference
 - **Test directory**: `./tests`
-- **Base URL**: `http://localhost:3000`
+- **Base URL**: `baseURL` in `playwright.config.ts`; use relative paths in tests, never hardcode the host
 - **Timeout**: 30s per test, 5s per assertion
 - **Browser**: Chromium only (Desktop Chrome)
 - **Parallel execution**: Disabled (`fullyParallel: false`)
@@ -112,7 +112,7 @@ await expect(banner).not.toBeVisible();
 
 ### URL Assertions
 ```javascript
-await expect(page).toHaveURL(`${BASE_URL}/bookings`);
+await expect(page).toHaveURL('/bookings');
 await expect(page).toHaveURL(/\/events\/\d+/);  // Regex for dynamic IDs
 ```
 
@@ -142,15 +142,13 @@ await expect(page.locator('#refund-spinner')).not.toBeVisible({ timeout: 6000 })
 ```javascript
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:3000';
-
 // Credentials as constants at top
-const USER_EMAIL = 'rahulshetty1@gmail.com';
-const USER_PASSWORD = 'Magiclife1!';
+const USER_EMAIL = process.env.E2E_EMAIL || 'rahulshetty1@gmail.com';
+const USER_PASSWORD = process.env.E2E_PASSWORD || 'Magiclife1!';
 
 // Reusable helpers
 async function login(page) {
-  await page.goto(`${BASE_URL}/login`);
+  await page.goto('/login');
   await page.getByPlaceholder('you@email.com').fill(USER_EMAIL);
   await page.getByLabel('Password').fill(USER_PASSWORD);
   await page.locator('#login-btn').click();
@@ -202,7 +200,7 @@ class LoginPage {
   }
 
   async goto() {
-    await this.page.goto(`${BASE_URL}/login`);
+    await this.page.goto('/login');
   }
 
   async login(email, password) {
@@ -287,7 +285,7 @@ await expect(page.getByText('Event created!')).toBeVisible();  // Auto-waits
 
 ### DO: Use waitUntil for navigation
 ```javascript
-await page.goto(`${BASE_URL}/bookings/${id}`, { waitUntil: 'networkidle' });
+await page.goto(`/bookings/${id}`, { waitUntil: 'networkidle' });
 ```
 
 ### DON'T: Use arbitrary sleeps
