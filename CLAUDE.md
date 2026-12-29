@@ -94,7 +94,7 @@ Reference, to consult when writing or reviewing tests: `playwright-best-practice
 Parts of `eventhub-domain` are outdated; trust the code over it. Known errors: it lists 10 seeded events (`backend/prisma/seed.js` has 3, with different names), 401/409 for auth failures (actually 400), and a seat formula that differs for static events.
 
 ## CI and Deployment
-- **Pushing to `main` deploys to production** (`deploy.yml`, after the `ci.yml` checks).
+- **Deploying to production is manual**: start `deploy.yml` from the GitHub Actions tab (it runs the `ci.yml` checks first). Pushing to `main` does not deploy.
 - Deployment does not run migrations. CI's schema-drift check fails until the production DB matches `schema.prisma`, so a schema change needs `npx prisma migrate deploy` run manually on the server before merging.
 - `playwright.yml` runs the full suite on push to `main` and uploads the HTML report as an artifact. A failing test fails the run, but it does not block `deploy.yml`, which runs separately.
 
